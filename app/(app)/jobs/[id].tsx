@@ -108,7 +108,7 @@ export default function JobDetailScreen() {
       const jobWithBoard = await supabase
         .from('jobs')
         .select(
-          'id, job_number, title, property_address, status, created_by, created_at, updated_at, archived_at, scheduled_on, invoice_ref'
+          'id, job_number, title, property_address, status, created_by, created_at, updated_at, archived_at, scheduled_on'
         )
         .eq('id', id)
         .single();
@@ -521,9 +521,6 @@ export default function JobDetailScreen() {
           <Text style={styles.meta}>Updated {formatWhen(job.updated_at)}</Text>
           {job.scheduled_on ? (
             <Text style={styles.meta}>On the board {formatBoardDay(job.scheduled_on)}</Text>
-          ) : null}
-          {job.invoice_ref ? (
-            <Text style={styles.invoiceLine}>Invoiced {job.invoice_ref} · Paid $0 on the PDF at send</Text>
           ) : null}
           <Pressable
             style={[styles.addPhotoBtn, (capturing || sheetOpen) && styles.disabled]}
