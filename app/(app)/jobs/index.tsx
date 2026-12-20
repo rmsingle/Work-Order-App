@@ -115,7 +115,6 @@ export function JobListCard({
   const label = [numberLabel, face.unit, face.task, face.address].filter(Boolean).join(' ');
   const number = numberLabel ? <Text style={styles.jobNum}>{numberLabel}</Text> : null;
   const badge = <StatusBadge status={job.status} compact />;
-  const invoiced = job.invoice_ref ? <Text style={styles.invoiced}>Invoiced</Text> : null;
   const body = (
     <View style={styles.jobCardBody}>
       <Text style={styles.unit} numberOfLines={1}>
@@ -146,7 +145,6 @@ export function JobListCard({
           <View style={styles.jobCardTrail}>
             {number}
             {badge}
-            {invoiced}
           </View>
         </>
       ) : (
@@ -214,14 +212,14 @@ export default function JobsListScreen() {
       const active = await supabase
         .from('jobs')
         .select(
-          'id, job_number, title, property_address, status, created_by, created_at, updated_at, archived_at, scheduled_on, invoice_ref'
+          'id, job_number, title, property_address, status, created_by, created_at, updated_at, archived_at, scheduled_on'
         )
         .is('archived_at', null)
         .order('updated_at', { ascending: false });
       const archived = await supabase
         .from('jobs')
         .select(
-          'id, job_number, title, property_address, status, created_by, created_at, updated_at, archived_at, scheduled_on, invoice_ref'
+          'id, job_number, title, property_address, status, created_by, created_at, updated_at, archived_at, scheduled_on'
         )
         .not('archived_at', 'is', null)
         .order('job_number', { ascending: false });
@@ -313,6 +311,31 @@ export default function JobsListScreen() {
       ),
     });
   }, [navigation, signOut, headerInset]);
+
+  // One-way export. Never include billing references, private notes or session data.
+  function exportSchedule() {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const snapshot = {
+      format: 'psg-schedule-v1',
+      exportedAt: new Date().toISOString(),
+      jobs: jobs.map(job => ({
+        id: job.id,
+        number: job.job_number ?? null,
+        title: job.title,
+        address: job.property_address ?? '',
+        date: job.scheduled_on || localDayKey(new Date(job.created_at)),
+        status: job.status,
+      })),
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'PSG-Schedule-' + localDayKey(new Date()) + '.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
 
   function shift(direction: -1 | 1) {
     setFocusedDay(null);
@@ -508,6 +531,12 @@ export default function JobsListScreen() {
         <Text style={styles.newJobBtnText}>New Job</Text>
       </Pressable>
       <View style={styles.hello}>
+        {Platform.OS === 'web' && !error && jobs.length > 0 && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Export active schedule for desktop"
+            onPress={exportSchedule} style={{ alignSelf: 'flex-start', paddingVertical: 6 }}>
+            <Text style={{ color: colors.navy, fontWeight: '700' }}>Export schedule ↓</Text>
+          </Pressable>
+        )}
         <Text style={styles.helloText}>
           {profile?.full_name ? `Hi, ${profile.full_name}` : 'PSG jobs'}
         </Text>
